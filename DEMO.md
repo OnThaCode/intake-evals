@@ -2,11 +2,13 @@
 
 ## Links
 
+`{n8n}` is your n8n instance URL (the same base as `N8N_API_URL`).
+
 | What | Where |
 |---|---|
-| Start a run | `https://relentlessdev.app.n8n.cloud/webhook/intake-evals/run?version=v1` (or `v2`) |
-| Compare page (v1 vs v2) | `https://relentlessdev.app.n8n.cloud/webhook/intake-evals/report` |
-| v1 scorecard | `…/webhook/intake-evals/report?version=v1` |
+| Start a run | `{n8n}/webhook/intake-evals/run?version=v1` (or `v2`) |
+| Compare page (v1 vs v2) | `{n8n}/webhook/intake-evals/report` |
+| v1 scorecard | `{n8n}/webhook/intake-evals/report?version=v1` |
 | n8n workflows | Intake Evals – Simulator `xiQLH6ugIfnerxN3` · Judge `XR0dZ878VrEFmZLh` · Report `UTU9lytsEOOOIIzE` |
 
 ## Before you record (5 minutes)

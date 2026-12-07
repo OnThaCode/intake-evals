@@ -1,7 +1,7 @@
 """Dev helper: push scenarios + prompt_versions from the migration file into Supabase through a
 temporary n8n webhook workflow (create -> call -> delete). The SQL file stays the source of truth."""
 import json, re, time, uuid, urllib.request, pathlib
-from deploy import api
+from deploy import api, BASE
 sql = (pathlib.Path(__file__).parent.parent / "supabase/migrations/001_intake_evals.sql").read_text(encoding="utf-8")
 scen = [dict(id=m[0], name=m[1], caller_persona=m[2], expected_behaviors=json.loads(m[3]))
         for m in re.findall(r"\(\s*'(\w+)',\s*'([^']*)',\s*\$p\$(.*?)\$p\$,\s*\$j\$(.*?)\$j\$::jsonb", sql, re.S)]
@@ -27,7 +27,7 @@ wid = api("POST", "/workflows", wf)["id"]
 try:
     api("POST", f"/workflows/{wid}/activate")
     import time; time.sleep(2)
-    req = urllib.request.Request("https://relentlessdev.app.n8n.cloud/webhook/" + path, method="POST",
+    req = urllib.request.Request(BASE.removesuffix("/api/v1") + "/webhook/" + path, method="POST",
                                  data=json.dumps({"prompts": prompts, "scenarios": scen}).encode(), headers={"Content-Type": "application/json"})
     out = json.loads(urllib.request.urlopen(req, timeout=60).read())
     print("updated rows:", [r.get("id") or r.get("version") for r in out])

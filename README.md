@@ -102,12 +102,13 @@ n8n/sync_seed.py, n8n/watch.py             dev helpers: push seed edits, wait fo
 2. **n8n credentials:**
    - An Anthropic API credential.
    - A Supabase credential using a **secret** key (`sb_secret_…`).
+   - A Basic Auth credential for the run webhook, so only you can start runs (each run makes dozens of Claude calls).
    - Put their IDs in `n8n/build.py`.
 3. **Deploy:** `N8N_API_URL=… N8N_API_KEY=… python n8n/deploy.py`
 4. **Run:**
-   - `GET {n8n}/webhook/intake-evals/run?version=v1` (or v2)
+   - `GET {n8n}/webhook/intake-evals/run?version=v1` (or v2), with the Basic Auth user/password
    - Or open *Intake Evals – Simulator*, set the version in *Choose Prompt Version* and execute.
-5. **View:** `GET {n8n}/webhook/intake-evals/report`
+5. **View:** `GET {n8n}/webhook/intake-evals/report` (public, read-only)
    - `?version=v1` shows one version.
    - `?run=<id>` shows one transcript.
 

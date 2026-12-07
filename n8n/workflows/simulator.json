@@ -2,7 +2,7 @@
   "name": "Intake Evals – Simulator",
   "nodes": [
     {
-      "id": "b3de18d5-dcd8-45f7-9301-1a4b047d27ee",
+      "id": "7c7b1ddf-e0c0-4059-af89-3b74b63dd01a",
       "name": "Note: Simulator overview",
       "type": "n8n-nodes-base.stickyNote",
       "typeVersion": 1,
@@ -18,7 +18,7 @@
       }
     },
     {
-      "id": "2e12e655-5060-4908-950e-fb5b37b4a467",
+      "id": "0a8ccb60-f56b-476a-b67b-d2448b13ef24",
       "name": "Note: Choose version",
       "type": "n8n-nodes-base.stickyNote",
       "typeVersion": 1,
@@ -27,13 +27,13 @@
         -100
       ],
       "parameters": {
-        "content": "### 1 · Choose prompt version\n**Manual:** set `v1` or `v2` in *Choose Prompt Version*, then *Execute workflow*.\n**URL:** `GET /webhook/intake-evals/run?version=v2`",
+        "content": "### 1 · Choose prompt version\n**Manual:** set `v1` or `v2` in *Choose Prompt Version*, then *Execute workflow*.\n**URL:** `GET /webhook/intake-evals/run?version=v2` (basic auth: credential *Intake Evals run (basic auth)*, so strangers can't spend API credits; the Report stays public)",
         "width": 500,
         "height": 520
       }
     },
     {
-      "id": "659dea00-34f4-44dd-b77d-8985f7c34633",
+      "id": "9ddac32f-4d72-400d-b8bb-72f35095b6f2",
       "name": "Note: Load",
       "type": "n8n-nodes-base.stickyNote",
       "typeVersion": 1,
@@ -48,7 +48,7 @@
       }
     },
     {
-      "id": "8dd48ff3-7a58-4d13-9c18-5199ca9ecf41",
+      "id": "a77b777a-8d42-4bdb-a00b-ca759054d8a4",
       "name": "Note: Loop",
       "type": "n8n-nodes-base.stickyNote",
       "typeVersion": 1,
@@ -64,7 +64,7 @@
       }
     },
     {
-      "id": "e6c3644b-cac3-4140-a491-9d11853fc477",
+      "id": "9880f2d9-a0ee-4d5a-993e-bf5cddf9d73a",
       "name": "Note: Save",
       "type": "n8n-nodes-base.stickyNote",
       "typeVersion": 1,
@@ -79,7 +79,7 @@
       }
     },
     {
-      "id": "0bfb148e-c018-43cd-973a-b0bd67e1c0e5",
+      "id": "09e2fb3a-0a94-4ad5-981c-d892d23eaffe",
       "name": "Start (Manual)",
       "type": "n8n-nodes-base.manualTrigger",
       "typeVersion": 1,
@@ -90,7 +90,7 @@
       "parameters": {}
     },
     {
-      "id": "bd4814e5-452b-430b-a95a-6232f3931e66",
+      "id": "86335b7f-8cbb-4f14-9dde-ce453057227c",
       "name": "Choose Prompt Version",
       "type": "n8n-nodes-base.set",
       "typeVersion": 3.4,
@@ -102,7 +102,7 @@
         "assignments": {
           "assignments": [
             {
-              "id": "def21101-544d-44dd-a53b-ca672a0a942e",
+              "id": "c27c117d-33f5-48b6-9176-ea8bdf1edc13",
               "name": "prompt_version",
               "value": "v1",
               "type": "string"
@@ -113,7 +113,7 @@
       }
     },
     {
-      "id": "29a864d8-57bf-4496-ab0c-d02fe2ff9f5f",
+      "id": "240d77e2-4fb0-486f-b91d-14596a00469c",
       "name": "Start (Webhook)",
       "type": "n8n-nodes-base.webhook",
       "typeVersion": 2,
@@ -124,13 +124,20 @@
       "parameters": {
         "httpMethod": "GET",
         "path": "intake-evals/run",
+        "authentication": "basicAuth",
         "responseMode": "onReceived",
         "options": {}
       },
-      "webhookId": "b433d189-89a7-4b34-9856-9efe73df5029"
+      "webhookId": "2491760c-dc0b-4676-bfaa-8abdf074a71e",
+      "credentials": {
+        "httpBasicAuth": {
+          "id": "nYsA2ZhS3UONSGzT",
+          "name": "Intake Evals run (basic auth)"
+        }
+      }
     },
     {
-      "id": "b03893e7-d93c-4051-b1d6-04cea4527785",
+      "id": "1c1e38b7-de62-4d43-8d52-e9643940dd13",
       "name": "Version From URL",
       "type": "n8n-nodes-base.set",
       "typeVersion": 3.4,
@@ -142,7 +149,7 @@
         "assignments": {
           "assignments": [
             {
-              "id": "b330e310-2a10-4145-b5aa-5188fd5eaf5c",
+              "id": "c00b76f5-6379-4d01-b22e-5e7d44d8ada4",
               "name": "prompt_version",
               "value": "={{ $json.query.version || 'v1' }}",
               "type": "string"
@@ -153,7 +160,7 @@
       }
     },
     {
-      "id": "af6e2953-bec8-4db1-8b09-af5fff73b2f7",
+      "id": "7bcc66c2-0541-4064-acc5-41a8b5fd47cc",
       "name": "Load Prompt Version",
       "type": "n8n-nodes-base.supabase",
       "typeVersion": 1,
@@ -176,7 +183,7 @@
       }
     },
     {
-      "id": "253c7c87-37ad-4805-8977-aa769d0cd9fb",
+      "id": "f89b5c02-c3e4-48f5-b6c1-c1d844e74c9f",
       "name": "Load Scenarios",
       "type": "n8n-nodes-base.supabase",
       "typeVersion": 1,
@@ -199,7 +206,7 @@
       "executeOnce": true
     },
     {
-      "id": "85b04bc3-38ae-4ef0-9962-ed004e9ddf64",
+      "id": "db875e12-3264-4108-b0b9-a3e1550e53ee",
       "name": "Init Conversations",
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
@@ -212,7 +219,7 @@
       }
     },
     {
-      "id": "4cf74290-5980-48d3-8e89-c066995e8dba",
+      "id": "6502fc9f-c205-48e2-bf98-942a973da1fa",
       "name": "Build Agent Request",
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
@@ -225,7 +232,7 @@
       }
     },
     {
-      "id": "c7a9f435-5931-455c-9901-e9345769968b",
+      "id": "ab22fae8-da59-4019-95d7-b416c56e5221",
       "name": "Claude – Intake Agent (demo)",
       "type": "n8n-nodes-base.httpRequest",
       "typeVersion": 4.2,
@@ -265,7 +272,7 @@
       "waitBetweenTries": 5000
     },
     {
-      "id": "e996ad7a-1dbe-4a5b-94d8-61858a95dc2d",
+      "id": "ed54a11d-3da2-4dee-83f4-19fa574194b8",
       "name": "Apply Agent Turn",
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
@@ -278,7 +285,7 @@
       }
     },
     {
-      "id": "e923c988-6a27-480e-9b59-8d4349766897",
+      "id": "36e5ab91-bc30-42a7-9890-cf4cfc7cf810",
       "name": "Call Ended?",
       "type": "n8n-nodes-base.if",
       "typeVersion": 2.2,
@@ -296,7 +303,7 @@
           },
           "conditions": [
             {
-              "id": "055b8b6e-9127-4319-911f-4ff9ec4c05b8",
+              "id": "a12ef42e-ebdf-4798-ae09-940dbde0e587",
               "leftValue": "={{ $json.done }}",
               "rightValue": "",
               "operator": {
@@ -312,7 +319,7 @@
       }
     },
     {
-      "id": "10aacc17-91c5-41f6-8c66-a5d60b3fd1f7",
+      "id": "730a1f82-b5eb-4c38-8b1c-d82a85394770",
       "name": "Build Caller Request",
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
@@ -325,7 +332,7 @@
       }
     },
     {
-      "id": "eb83514a-347b-4819-9a11-b343fe6f4e59",
+      "id": "22bff054-8ffd-44ba-8877-c3036aadaa62",
       "name": "Claude – Caller",
       "type": "n8n-nodes-base.httpRequest",
       "typeVersion": 4.2,
@@ -365,7 +372,7 @@
       "waitBetweenTries": 5000
     },
     {
-      "id": "1559825e-a190-4032-bf31-947ede138492",
+      "id": "5b458ad5-1a3c-4a4c-aa55-890dd425d54f",
       "name": "Apply Caller Turn",
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
@@ -378,7 +385,7 @@
       }
     },
     {
-      "id": "632ba2fc-2847-4f0f-80ed-a1111b06e294",
+      "id": "285e5146-92fe-4d92-9c7a-b0fea4899bf3",
       "name": "Caller Hung Up?",
       "type": "n8n-nodes-base.if",
       "typeVersion": 2.2,
@@ -396,7 +403,7 @@
           },
           "conditions": [
             {
-              "id": "6efdf58e-e603-40f1-bad8-66f42096e1c2",
+              "id": "c0b33705-2be9-4a1e-ab5a-bf50d3ec6498",
               "leftValue": "={{ $json.done }}",
               "rightValue": "",
               "operator": {
@@ -412,7 +419,7 @@
       }
     },
     {
-      "id": "a841b27f-e198-4cc3-9b4e-8f68f792cb14",
+      "id": "11522048-a037-4773-9ad2-51011deca681",
       "name": "Shape Run Row",
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
@@ -425,7 +432,7 @@
       }
     },
     {
-      "id": "788f831b-d6e7-4a95-97e3-b00af61d2e2f",
+      "id": "13dab6c5-a375-4c7e-82d1-ca7b2c1072ec",
       "name": "Save Run",
       "type": "n8n-nodes-base.supabase",
       "typeVersion": 1,
@@ -446,7 +453,7 @@
       }
     },
     {
-      "id": "c4572dfb-7a67-4188-b711-c3a701c79ec2",
+      "id": "f3b8861c-3cf6-4be6-a72c-cbdd8b0de8b1",
       "name": "Judge This Run",
       "type": "n8n-nodes-base.executeWorkflow",
       "typeVersion": 1.2,

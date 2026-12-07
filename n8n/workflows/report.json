@@ -2,7 +2,7 @@
   "name": "Intake Evals – Report",
   "nodes": [
     {
-      "id": "8972a6dc-ac1f-4acc-8e9a-d31ddc782622",
+      "id": "5d56ac74-51d3-436c-8a03-b93b1f3158b6",
       "name": "Note: Report overview",
       "type": "n8n-nodes-base.stickyNote",
       "typeVersion": 1,
@@ -18,7 +18,7 @@
       }
     },
     {
-      "id": "dfc267f1-f6b8-41ce-8754-dfa66443f242",
+      "id": "cc31a51e-ba8e-4d9a-bf73-dbfce9c7391a",
       "name": "Note: Transcript",
       "type": "n8n-nodes-base.stickyNote",
       "typeVersion": 1,
@@ -34,7 +34,7 @@
       }
     },
     {
-      "id": "283e3da2-83d3-4854-aee1-bbfb03570a67",
+      "id": "db3bff67-9073-47e2-94ac-095fc96ae64c",
       "name": "Note: Scorecard",
       "type": "n8n-nodes-base.stickyNote",
       "typeVersion": 1,
@@ -50,7 +50,7 @@
       }
     },
     {
-      "id": "7d837c61-3d4a-4db0-89e0-2170f754e267",
+      "id": "c3f7da51-6a10-4728-8029-de4caa3b2eb6",
       "name": "Report Webhook",
       "type": "n8n-nodes-base.webhook",
       "typeVersion": 2,
@@ -64,10 +64,10 @@
         "responseMode": "responseNode",
         "options": {}
       },
-      "webhookId": "4c6c161c-b126-4fb5-aeae-39c07da1e5f8"
+      "webhookId": "35c02ceb-faf1-4408-82e0-b9d887dc58e7"
     },
     {
-      "id": "59f8487f-faa5-4e88-ab45-ecf66d9faf57",
+      "id": "e9406339-5d2e-45bb-9b40-8879d7e9efe1",
       "name": "Transcript Requested?",
       "type": "n8n-nodes-base.if",
       "typeVersion": 2.2,
@@ -85,7 +85,7 @@
           },
           "conditions": [
             {
-              "id": "7a0383c1-f6a0-470f-825b-8be293eba570",
+              "id": "838ab910-45ce-4ad3-bc01-222ab4450ee8",
               "leftValue": "={{ $json.query.run ?? '' }}",
               "rightValue": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$",
               "operator": {
@@ -100,7 +100,7 @@
       }
     },
     {
-      "id": "542128ac-fee2-4d9d-9331-ab2eab482a76",
+      "id": "ded4630e-1988-49fc-9168-3fa58e57113d",
       "name": "Get Run Detail",
       "type": "n8n-nodes-base.supabase",
       "typeVersion": 1,
@@ -124,7 +124,7 @@
       "alwaysOutputData": true
     },
     {
-      "id": "aec55e68-4a2a-467e-974f-1a1164d5286a",
+      "id": "fb762379-51d0-4e2c-9398-833cf7ab2b24",
       "name": "Render Transcript Page",
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
@@ -137,7 +137,7 @@
       }
     },
     {
-      "id": "ceeca728-828c-4667-83b4-30dc0dac2736",
+      "id": "6645c3df-fcf5-4142-ab3c-7238f329a364",
       "name": "Get Scorecard",
       "type": "n8n-nodes-base.supabase",
       "typeVersion": 1,
@@ -160,7 +160,7 @@
       "alwaysOutputData": true
     },
     {
-      "id": "a474258f-31dd-447c-bc2e-05e64bfebccb",
+      "id": "6172b9e1-2ad1-406d-b284-c88c85a75545",
       "name": "Render Scorecard Page",
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
@@ -173,7 +173,7 @@
       }
     },
     {
-      "id": "5363584a-9b3a-4ac5-896b-9030c0be91ee",
+      "id": "146a097d-3af8-426d-9fc0-077edc72f450",
       "name": "Send HTML",
       "type": "n8n-nodes-base.respondToWebhook",
       "typeVersion": 1.1,

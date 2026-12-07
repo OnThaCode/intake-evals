@@ -2,7 +2,7 @@
   "name": "Intake Evals – Judge",
   "nodes": [
     {
-      "id": "67157f33-5192-44f1-a219-a748fddccbad",
+      "id": "13b8c08b-6ea5-4cf3-8346-9a78427ae0bb",
       "name": "Note: Judge overview",
       "type": "n8n-nodes-base.stickyNote",
       "typeVersion": 1,
@@ -18,7 +18,7 @@
       }
     },
     {
-      "id": "2dba8b50-3af8-44bb-a37e-ce7e195dc1a1",
+      "id": "2e4680f1-0536-4a59-a30e-b5f9a84cf23e",
       "name": "Note: Inputs",
       "type": "n8n-nodes-base.stickyNote",
       "typeVersion": 1,
@@ -33,7 +33,7 @@
       }
     },
     {
-      "id": "0a757a6a-bc22-4ec5-b2b2-29adfd9e5f31",
+      "id": "60006c02-e2ec-4b89-93b3-717be768e0bc",
       "name": "Note: Grade",
       "type": "n8n-nodes-base.stickyNote",
       "typeVersion": 1,
@@ -48,7 +48,7 @@
       }
     },
     {
-      "id": "afa3c73b-c325-4ee5-9352-d6777285a564",
+      "id": "17eb7797-89eb-4ffa-8705-34686ba7fc12",
       "name": "Note: Retry",
       "type": "n8n-nodes-base.stickyNote",
       "typeVersion": 1,
@@ -64,7 +64,7 @@
       }
     },
     {
-      "id": "91a97ce2-48d6-4f63-9b53-2e9ebaecb01c",
+      "id": "cee1a9c5-785f-40a7-9a87-16ea0336fcb6",
       "name": "Note: Save",
       "type": "n8n-nodes-base.stickyNote",
       "typeVersion": 1,
@@ -79,7 +79,7 @@
       }
     },
     {
-      "id": "49af621a-a844-4c9e-b860-2b6b9065ff21",
+      "id": "0b2fd6eb-a1c9-4855-b1ce-22b6a21681f3",
       "name": "Judge All Unscored Runs",
       "type": "n8n-nodes-base.manualTrigger",
       "typeVersion": 1,
@@ -90,7 +90,7 @@
       "parameters": {}
     },
     {
-      "id": "dde43085-73d2-4b2d-b72f-6fc6375ba973",
+      "id": "0fad04ae-f7bd-4dde-88f5-b6d5125c7800",
       "name": "Get Unscored Runs",
       "type": "n8n-nodes-base.supabase",
       "typeVersion": 1,
@@ -113,7 +113,7 @@
       }
     },
     {
-      "id": "2aa8beef-4805-4095-b293-7926a1c4f5e6",
+      "id": "000216f4-b4d8-41d4-9192-14da035bb123",
       "name": "When Simulator Saves a Run",
       "type": "n8n-nodes-base.executeWorkflowTrigger",
       "typeVersion": 1.1,
@@ -133,7 +133,7 @@
       }
     },
     {
-      "id": "2c8ff597-cfd4-4823-a389-cf56ff3f11ec",
+      "id": "8a95670d-7f1c-4eed-8649-cd33786dee92",
       "name": "Get Run",
       "type": "n8n-nodes-base.supabase",
       "typeVersion": 1,
@@ -156,7 +156,7 @@
       }
     },
     {
-      "id": "1e72fe57-2255-4619-b61e-5d9b98e873d1",
+      "id": "e2d965d4-8646-4a4c-a4d2-bb6a660fada1",
       "name": "Build Judge Request",
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
@@ -169,7 +169,7 @@
       }
     },
     {
-      "id": "c43ebb4e-4589-41ae-8e5c-47b57a48f350",
+      "id": "69ebcbcc-9bdd-429a-a544-c34bea8d2587",
       "name": "Claude – Judge",
       "type": "n8n-nodes-base.httpRequest",
       "typeVersion": 4.2,
@@ -209,7 +209,7 @@
       "waitBetweenTries": 5000
     },
     {
-      "id": "bfb62634-885a-42fb-8d6c-ec7d26d11823",
+      "id": "2a9eb0c4-063c-4cde-859e-510e7099f922",
       "name": "Validate Judge JSON",
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
@@ -222,7 +222,7 @@
       }
     },
     {
-      "id": "0386f791-a0e0-478f-9792-98e32b52f82e",
+      "id": "63c3d00d-ed45-4385-9b8f-17d6b791da75",
       "name": "JSON Valid?",
       "type": "n8n-nodes-base.if",
       "typeVersion": 2.2,
@@ -240,7 +240,7 @@
           },
           "conditions": [
             {
-              "id": "28dd0388-063a-4c6e-96b0-8db2d2dc80a3",
+              "id": "89575bc2-be00-4592-9f98-71f01671e17f",
               "leftValue": "={{ $json.valid }}",
               "rightValue": "",
               "operator": {
@@ -256,7 +256,7 @@
       }
     },
     {
-      "id": "4dafd232-a958-40f6-bea2-06476022b813",
+      "id": "ca85eeb6-be00-4a91-aadc-515faec64e02",
       "name": "Build Retry Request",
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
@@ -269,7 +269,7 @@
       }
     },
     {
-      "id": "4fde4b4b-a2c3-4fa7-a84e-edd50082c739",
+      "id": "22b9bf54-6238-406c-836f-79e23845928d",
       "name": "Claude – Judge (Retry)",
       "type": "n8n-nodes-base.httpRequest",
       "typeVersion": 4.2,
@@ -309,7 +309,7 @@
       "waitBetweenTries": 5000
     },
     {
-      "id": "5c1725ec-fe92-4e5b-a7d5-4276d7be0d1c",
+      "id": "f762c6ad-3ad8-4f72-a7bd-d2208158bba8",
       "name": "Validate Retry JSON",
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
@@ -322,7 +322,7 @@
       }
     },
     {
-      "id": "9637e98f-a27f-4d90-8606-2e1354232e21",
+      "id": "f169b921-fe3b-4d4a-84c1-5c63ce8b8a21",
       "name": "Shape Score Row",
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
@@ -335,7 +335,7 @@
       }
     },
     {
-      "id": "8bbf1211-ef77-4827-aa6b-62dabae80d93",
+      "id": "01cfc900-c727-4ff8-8acb-fad1558578dd",
       "name": "Save Score",
       "type": "n8n-nodes-base.supabase",
       "typeVersion": 1,

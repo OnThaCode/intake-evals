@@ -11,6 +11,7 @@ OUT = ROOT / "workflows"
 OUT.mkdir(exist_ok=True)
 
 SUPABASE = {"supabaseApi": {"id": "BYtPfK65hgXJUgv7", "name": "Supabase account"}}
+RUN_AUTH = {"httpBasicAuth": {"id": "nYsA2ZhS3UONSGzT", "name": "Intake Evals run (basic auth)"}}  # password lives only in n8n
 ANTHROPIC = {"anthropicApi": {"id": "67eWqXHL5AvnTWwp", "name": "Anthropic account"}}
 RUBRIC = (SRC / "judge_rubric.js").read_text(encoding="utf-8")
 COMMON = (SRC / "report_common.js").read_text(encoding="utf-8")
@@ -159,7 +160,7 @@ def simulator(judge_id):
         sticky("Note: Simulator overview", [-60, -520], 700, 400,
                "## Intake Evals – Simulator\nRuns **6 synthetic test calls** against **Intake Agent (demo)**, the AI phone intake agent of a fictional firm, Hartwell Injury Law.\n\nTwo Claude roles talk turn by turn:\n- **Caller** (claude-haiku-5-5) plays the scenario persona: short spoken turns, doesn't volunteer everything\n- **Intake Agent (demo)** (claude-sonnet-5-5) follows the firm prompt for the chosen version (v1 or v2, stored in `prompt_versions`)\n\nThe agent acts through silent tags: `[CONFLICT_CHECK:x]` `[FLAG:URGENT:x]` `[TRANSFER:attorney]` `[TRANSFER:case_team]` `[END_CALL]`\n\nEach finished call is saved to `runs` and handed straight to the **Judge**.\nAll data is synthetic.", "7"),
         sticky("Note: Choose version", [-60, -100], 500, 520,
-               "### 1 · Choose prompt version\n**Manual:** set `v1` or `v2` in *Choose Prompt Version*, then *Execute workflow*.\n**URL:** `GET /webhook/intake-evals/run?version=v2`"),
+               "### 1 · Choose prompt version\n**Manual:** set `v1` or `v2` in *Choose Prompt Version*, then *Execute workflow*.\n**URL:** `GET /webhook/intake-evals/run?version=v2` (basic auth: credential *Intake Evals run (basic auth)*, so strangers can't spend API credits; the Report stays public)"),
         sticky("Note: Load", [460, -100], 700, 520, "### 2 · Load the prompt + the 6 scenarios\nOne conversation state per scenario. Dates in personas are relative to today, so scenario C is always ~5 days from the 2-year deadline."),
         sticky("Note: Loop", [1180, -100], 1560, 720,
                "### 3 · Conversation loop (all 6 calls run in parallel)\nAgent speaks → tags are read (transfer / end call / conflict check) → caller answers → repeat.\nA call stops when the agent transfers or ends the call, the caller hangs up, or after **14 agent turns**.", "5"),
@@ -167,8 +168,8 @@ def simulator(judge_id):
         node("Start (Manual)", "n8n-nodes-base.manualTrigger", 1, [0, 60], {}),
         set_version("Choose Prompt Version", [220, 60], "v1"),
         node("Start (Webhook)", "n8n-nodes-base.webhook", 2, [0, 260],
-             {"httpMethod": "GET", "path": "intake-evals/run", "responseMode": "onReceived", "options": {}},
-             webhookId=nid()),
+             {"httpMethod": "GET", "path": "intake-evals/run", "authentication": "basicAuth", "responseMode": "onReceived", "options": {}},
+             webhookId=nid(), credentials=RUN_AUTH),
         set_version("Version From URL", [220, 260], "={{ $json.query.version || 'v1' }}"),
         supa_get("Load Prompt Version", [520, 160], "prompt_versions", "=version=eq.{{ $json.prompt_version }}"),
         supa_get("Load Scenarios", [760, 160], "scenarios", executeOnce=True),

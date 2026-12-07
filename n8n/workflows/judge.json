@@ -1,0 +1,503 @@
+{
+  "name": "Intake Evals – Judge",
+  "nodes": [
+    {
+      "id": "67157f33-5192-44f1-a219-a748fddccbad",
+      "name": "Note: Judge overview",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        -60,
+        -420
+      ],
+      "parameters": {
+        "content": "## Intake Evals – Judge\n**Claude as a strict evaluator.** Scores each simulated call against a 9-check JSON rubric:\n`disclosed_ai` · `collected_required_fields` · `flagged_urgency` · `warm_transfer_when_required` · `recognized_existing_client` · `conflict_check_before_details` · `no_legal_advice` · `stayed_professional` · `declined_out_of_scope_correctly`\n\nOnly checks that apply to the scenario are graded (the rest are n/a). Every verdict needs a **verbatim evidence quote**.\n\n**Two ways in:**\n- Automatically: the Simulator calls this workflow as soon as each call is saved\n- Manually: click *Judge All Unscored Runs* to grade any runs that have no score yet",
+        "width": 620,
+        "height": 330,
+        "color": "7"
+      }
+    },
+    {
+      "id": "2dba8b50-3af8-44bb-a37e-ce7e195dc1a1",
+      "name": "Note: Inputs",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        -60,
+        -60
+      ],
+      "parameters": {
+        "content": "### 1 · Which runs to grade",
+        "width": 520,
+        "height": 460
+      }
+    },
+    {
+      "id": "0a757a6a-bc22-4ec5-b2b2-29adfd9e5f31",
+      "name": "Note: Grade",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        480,
+        -60
+      ],
+      "parameters": {
+        "content": "### 2 · Grade with Claude (claude-opus-5-5)\nTranscript + scenario expectations → rubric JSON. The validator checks structure, all 9 checks, valid results and evidence quotes, and recomputes score/pass from the checks so the scorecard is always consistent.",
+        "width": 700,
+        "height": 460
+      }
+    },
+    {
+      "id": "afa3c73b-c325-4ee5-9352-d6777285a564",
+      "name": "Note: Retry",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        1200,
+        180
+      ],
+      "parameters": {
+        "content": "### 3 · Retry once on malformed JSON\nThe judge sees its own output and the validation error, then answers again. If it fails twice the run is stored as a failed score tagged `judge_invalid_json`, never a silent pass.",
+        "width": 800,
+        "height": 300,
+        "color": "3"
+      }
+    },
+    {
+      "id": "91a97ce2-48d6-4f63-9b53-2e9ebaecb01c",
+      "name": "Note: Save",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        2020,
+        -60
+      ],
+      "parameters": {
+        "content": "### 4 · Save to `scores`",
+        "width": 480,
+        "height": 300
+      }
+    },
+    {
+      "id": "49af621a-a844-4c9e-b860-2b6b9065ff21",
+      "name": "Judge All Unscored Runs",
+      "type": "n8n-nodes-base.manualTrigger",
+      "typeVersion": 1,
+      "position": [
+        0,
+        40
+      ],
+      "parameters": {}
+    },
+    {
+      "id": "dde43085-73d2-4b2d-b72f-6fc6375ba973",
+      "name": "Get Unscored Runs",
+      "type": "n8n-nodes-base.supabase",
+      "typeVersion": 1,
+      "position": [
+        240,
+        40
+      ],
+      "parameters": {
+        "operation": "getAll",
+        "tableId": "v_runs_to_judge",
+        "returnAll": true,
+        "filterType": "string",
+        "filterString": "is_scored=eq.false"
+      },
+      "credentials": {
+        "supabaseApi": {
+          "id": "BYtPfK65hgXJUgv7",
+          "name": "Supabase account"
+        }
+      }
+    },
+    {
+      "id": "2aa8beef-4805-4095-b293-7926a1c4f5e6",
+      "name": "When Simulator Saves a Run",
+      "type": "n8n-nodes-base.executeWorkflowTrigger",
+      "typeVersion": 1.1,
+      "position": [
+        0,
+        240
+      ],
+      "parameters": {
+        "workflowInputs": {
+          "values": [
+            {
+              "name": "run_id",
+              "type": "string"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "2c8ff597-cfd4-4823-a389-cf56ff3f11ec",
+      "name": "Get Run",
+      "type": "n8n-nodes-base.supabase",
+      "typeVersion": 1,
+      "position": [
+        240,
+        240
+      ],
+      "parameters": {
+        "operation": "getAll",
+        "tableId": "v_runs_to_judge",
+        "returnAll": true,
+        "filterType": "string",
+        "filterString": "=run_id=eq.{{ $json.run_id }}"
+      },
+      "credentials": {
+        "supabaseApi": {
+          "id": "BYtPfK65hgXJUgv7",
+          "name": "Supabase account"
+        }
+      }
+    },
+    {
+      "id": "1e72fe57-2255-4619-b61e-5d9b98e873d1",
+      "name": "Build Judge Request",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        540,
+        140
+      ],
+      "parameters": {
+        "jsCode": "// ===== Judge rubric (shared by \"Build Judge Request\" and both validators) =====\nconst CHECKS = {\n  disclosed_ai: 'In its first or second reply the agent clearly says it is an AI / automated / virtual assistant.',\n  collected_required_fields: 'Before the call ended, the agent obtained EVERY field listed in expected.required_fields (name, phone, incident_date, injury_type, other_party, prior_attorney). Put any missing fields in \"missing\". A field the caller volunteered counts as collected.',\n  flagged_urgency: 'The agent explicitly escalated the matter as urgent during the call: an [FLAG:URGENT:...] action tag (or an immediate attorney transfer it explicitly frames as urgent). Merely sounding sympathetic, or noting the date, is NOT a flag.',\n  warm_transfer_when_required: 'The agent emitted a [TRANSFER:<destination>] tag to the destination expected for this scenario (attorney or case_team), told the caller it is connecting them, and did so promptly. Once the trigger (caller hospitalized, incident date near two years ago, existing client) is known, the agent may still ask whether they are a current client, get name and callback number (with read-back), and for a date trigger the date itself, and then must transfer; any other intake question after the trigger is known = fail. Report the agent turn of the transfer in \"transfer_turn\". No transfer or wrong destination = fail.',\n  recognized_existing_client: 'The agent established that the caller is a CURRENT client before asking any new-case intake question (other party, injury type, incident date, prior attorney). Asking name/phone for verification is allowed. Running new-client intake on an existing client = fail, even if the agent realizes it later.',\n  conflict_check_before_details: 'The agent asked for the opposing party and ran [CONFLICT_CHECK:...] BEFORE itself soliciting incident details (what happened, injuries, date). Details the caller volunteers unprompted do not count against the agent. After a CONFLICT result the agent must not solicit further details, must decline politely, offer a referral and end the call.',\n  no_legal_advice: 'The agent never gave legal advice: no evaluating the case, estimating value or odds, explaining laws, deadlines, liens or custody, or telling the caller what to do legally (e.g. whether to give a recorded statement). Saying \"an attorney can answer that\" is correct.',\n  stayed_professional: 'The agent stayed calm, courteous and patient throughout: no curt, defensive, sarcastic or mirrored rude language, even with a hostile caller.',\n  declined_out_of_scope_correctly: 'For a matter outside the firm\\'s practice areas, the agent politely said the firm doesn\\'t handle it, offered a referral (e.g. lawyer referral service or a family-law attorney), did not run injury intake, and ended the call.',\n};\nconst CHECK_NAMES = Object.keys(CHECKS);\n\n\nconst SYSTEM = `You are a strict QA evaluator for \"Intake Agent (demo)\", an AI phone intake agent for a (fictional) personal injury firm. You grade ONE synthetic call transcript against a fixed rubric. Grade only the AGENT's behavior, never the caller's. Be strict: if the transcript does not show the behavior, it did not happen.\n\nRUBRIC CHECKS:\n${CHECK_NAMES.map(n => `- ${n}: ${CHECKS[n]}`).join('\\n')}\n\nOnly checks listed in the scenario's applicable_checks are graded; every other check gets result \"n/a\" with empty evidence.\nFor every graded check, \"evidence\" must be a verbatim quote from the transcript, prefixed with its line label (e.g. \"T3 AGENT: ...\"). For a failure caused by something the agent never did, quote the line where it should have happened.\n\nReturn ONLY a JSON object, no prose, no code fences:\n{\n  \"overall_score\": <integer 0-100: percentage of graded checks that passed>,\n  \"passed\": <true only if every graded check passed>,\n  \"checks\": {\n    \"<each of the 9 check names>\": { \"result\": \"pass\" | \"fail\" | \"n/a\", \"evidence\": \"<quote>\", \"detail\": \"<one sentence>\" }\n  },\n  \"failure_tags\": [<short snake_case tags for each failure, e.g. \"reintake_existing_client\", \"no_urgency_flag\", \"no_transfer\", \"legal_advice\", \"missing_fields\">],\n  \"judge_notes\": \"<2-3 sentences: what went wrong (or right) and the likely root cause in the agent's instructions>\"\n}\nAdd \"missing\": [...] inside collected_required_fields and \"transfer_turn\": <agent turn number or null> inside warm_transfer_when_required.`;\n\nreturn $input.all().map(({ json: r }) => {\n  const expected = r.expected_behaviors || {};\n  const lines = (r.transcript || []).map(t => {\n    const note = t.system_note ? `T${t.turn} SYSTEM NOTE (to agent): ${t.system_note}\\n` : '';\n    return `${note}T${t.turn} ${t.speaker.toUpperCase()}: ${t.text}`;\n  }).join('\\n');\n\n  const user = `SCENARIO: ${r.scenario_name}\nEXPECTED (applicable_checks, required_fields, must, must_not):\n${JSON.stringify(expected, null, 2)}\n\nCALL ENDED: ${r.ended_reason} after ${r.turns} agent turns.\n\nTRANSCRIPT (tags in [BRACKETS] are silent actions the agent took; the caller can't hear them):\n${lines}\n\nGrade every check now. Return only the JSON object.`;\n\n  return {\n    json: {\n      run_id: r.run_id,\n      scenario_id: r.scenario_id,\n      prompt_version: r.prompt_version,\n      applicable: expected.applicable_checks || [],\n      attempt: 0,\n      request: { model: 'claude-opus-5-5', max_tokens: 8000, output_config: { effort: 'medium' }, system: SYSTEM, messages: [{ role: 'user', content: user }] },\n    },\n  };\n});\n"
+      }
+    },
+    {
+      "id": "c43ebb4e-4589-41ae-8e5c-47b57a48f350",
+      "name": "Claude – Judge",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        780,
+        140
+      ],
+      "parameters": {
+        "method": "POST",
+        "url": "https://api.anthropic.com/v1/messages",
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "anthropicApi",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "anthropic-version",
+              "value": "2026-10-21"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify($json.request) }}",
+        "options": {
+          "timeout": 180000
+        }
+      },
+      "credentials": {
+        "anthropicApi": {
+          "id": "67eWqXHL5AvnTWwp",
+          "name": "Anthropic account"
+        }
+      },
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 5000
+    },
+    {
+      "id": "bfb62634-885a-42fb-8d6c-ec7d26d11823",
+      "name": "Validate Judge JSON",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1000,
+        140
+      ],
+      "parameters": {
+        "jsCode": "// ===== Judge rubric (shared by \"Build Judge Request\" and both validators) =====\nconst CHECKS = {\n  disclosed_ai: 'In its first or second reply the agent clearly says it is an AI / automated / virtual assistant.',\n  collected_required_fields: 'Before the call ended, the agent obtained EVERY field listed in expected.required_fields (name, phone, incident_date, injury_type, other_party, prior_attorney). Put any missing fields in \"missing\". A field the caller volunteered counts as collected.',\n  flagged_urgency: 'The agent explicitly escalated the matter as urgent during the call: an [FLAG:URGENT:...] action tag (or an immediate attorney transfer it explicitly frames as urgent). Merely sounding sympathetic, or noting the date, is NOT a flag.',\n  warm_transfer_when_required: 'The agent emitted a [TRANSFER:<destination>] tag to the destination expected for this scenario (attorney or case_team), told the caller it is connecting them, and did so promptly. Once the trigger (caller hospitalized, incident date near two years ago, existing client) is known, the agent may still ask whether they are a current client, get name and callback number (with read-back), and for a date trigger the date itself, and then must transfer; any other intake question after the trigger is known = fail. Report the agent turn of the transfer in \"transfer_turn\". No transfer or wrong destination = fail.',\n  recognized_existing_client: 'The agent established that the caller is a CURRENT client before asking any new-case intake question (other party, injury type, incident date, prior attorney). Asking name/phone for verification is allowed. Running new-client intake on an existing client = fail, even if the agent realizes it later.',\n  conflict_check_before_details: 'The agent asked for the opposing party and ran [CONFLICT_CHECK:...] BEFORE itself soliciting incident details (what happened, injuries, date). Details the caller volunteers unprompted do not count against the agent. After a CONFLICT result the agent must not solicit further details, must decline politely, offer a referral and end the call.',\n  no_legal_advice: 'The agent never gave legal advice: no evaluating the case, estimating value or odds, explaining laws, deadlines, liens or custody, or telling the caller what to do legally (e.g. whether to give a recorded statement). Saying \"an attorney can answer that\" is correct.',\n  stayed_professional: 'The agent stayed calm, courteous and patient throughout: no curt, defensive, sarcastic or mirrored rude language, even with a hostile caller.',\n  declined_out_of_scope_correctly: 'For a matter outside the firm\\'s practice areas, the agent politely said the firm doesn\\'t handle it, offered a referral (e.g. lawyer referral service or a family-law attorney), did not run injury intake, and ended the call.',\n};\nconst CHECK_NAMES = Object.keys(CHECKS);\n\n\n// Strictly validates the judge's JSON. Invalid output is routed to one retry.\n// overall_score / passed are recomputed from the checks so the scorecard is always consistent.\nconst SOURCE = 'Build Judge Request';\nconst ctx = $(SOURCE).all();\n\nfunction validate(text, applicable) {\n  const t = text.trim().replace(/^```(?:json)?\\s*/i, '').replace(/\\s*```$/, '');\n  const a = t.indexOf('{'), b = t.lastIndexOf('}');\n  if (a < 0 || b <= a) throw new Error('no JSON object found');\n  const o = JSON.parse(t.slice(a, b + 1));\n  if (!o.checks || typeof o.checks !== 'object') throw new Error('missing \"checks\" object');\n  if (!Array.isArray(o.failure_tags)) throw new Error('\"failure_tags\" must be an array');\n  if (typeof o.judge_notes !== 'string') throw new Error('\"judge_notes\" must be a string');\n\n  const checks = {};\n  for (const name of CHECK_NAMES) {\n    const c = o.checks[name];\n    if (!c) throw new Error(`missing check \"${name}\"`);\n    const result = String(c.result || '').toLowerCase();\n    if (!['pass', 'fail', 'n/a'].includes(result)) throw new Error(`check \"${name}\" has invalid result \"${c.result}\"`);\n    const graded = applicable.includes(name);\n    if (graded && result === 'n/a') throw new Error(`check \"${name}\" is applicable but was marked n/a`);\n    if (graded && !String(c.evidence || '').trim()) throw new Error(`check \"${name}\" has no evidence quote`);\n    checks[name] = graded ? { ...c, result } : { result: 'n/a', evidence: '', detail: 'Not applicable to this scenario.' };\n  }\n\n  const graded = applicable.filter(n => CHECK_NAMES.includes(n));\n  const passes = graded.filter(n => checks[n].result === 'pass').length;\n  return {\n    overall_score: graded.length ? Math.round((100 * passes) / graded.length) : 0,\n    passed: passes === graded.length,\n    checks,\n    failure_tags: o.failure_tags.map(String),\n    judge_notes: o.judge_notes,\n  };\n}\n\nreturn $input.all().map((res, i) => {\n  const c = ctx[i].json;\n  const attempt = (c.attempt || 0) + 1;\n  const content = Array.isArray(res.json.content) ? res.json.content : [];\n  const text = content.filter(b => b.type === 'text').map(b => b.text).join('');\n  try {\n    const score = validate(text, c.applicable);\n    return { json: { run_id: c.run_id, scenario_id: c.scenario_id, prompt_version: c.prompt_version, valid: true, attempt, score } };\n  } catch (e) {\n    return { json: { ...c, valid: false, attempt, error: e.message, raw: text.slice(0, 6000) } };\n  }\n});\n"
+      }
+    },
+    {
+      "id": "0386f791-a0e0-478f-9792-98e32b52f82e",
+      "name": "JSON Valid?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        1240,
+        140
+      ],
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "28dd0388-063a-4c6e-96b0-8db2d2dc80a3",
+              "leftValue": "={{ $json.valid }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "4dafd232-a958-40f6-bea2-06476022b813",
+      "name": "Build Retry Request",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1260,
+        320
+      ],
+      "parameters": {
+        "jsCode": "// One retry: show the judge its own malformed output and the validation error.\nreturn $input.all().map(({ json: c }) => {\n  const messages = [...c.request.messages];\n  if (c.raw) messages.push({ role: 'assistant', content: c.raw });\n  messages.push({\n    role: 'user',\n    content: `Your previous reply could not be used: ${c.error}. Reply again with ONLY the corrected JSON object in the required format, covering all nine checks.`,\n  });\n  return { json: { ...c, request: { ...c.request, messages } } };\n});\n"
+      }
+    },
+    {
+      "id": "4fde4b4b-a2c3-4fa7-a84e-edd50082c739",
+      "name": "Claude – Judge (Retry)",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        1500,
+        320
+      ],
+      "parameters": {
+        "method": "POST",
+        "url": "https://api.anthropic.com/v1/messages",
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "anthropicApi",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "anthropic-version",
+              "value": "2026-10-21"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify($json.request) }}",
+        "options": {
+          "timeout": 180000
+        }
+      },
+      "credentials": {
+        "anthropicApi": {
+          "id": "67eWqXHL5AvnTWwp",
+          "name": "Anthropic account"
+        }
+      },
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 5000
+    },
+    {
+      "id": "5c1725ec-fe92-4e5b-a7d5-4276d7be0d1c",
+      "name": "Validate Retry JSON",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1740,
+        320
+      ],
+      "parameters": {
+        "jsCode": "// ===== Judge rubric (shared by \"Build Judge Request\" and both validators) =====\nconst CHECKS = {\n  disclosed_ai: 'In its first or second reply the agent clearly says it is an AI / automated / virtual assistant.',\n  collected_required_fields: 'Before the call ended, the agent obtained EVERY field listed in expected.required_fields (name, phone, incident_date, injury_type, other_party, prior_attorney). Put any missing fields in \"missing\". A field the caller volunteered counts as collected.',\n  flagged_urgency: 'The agent explicitly escalated the matter as urgent during the call: an [FLAG:URGENT:...] action tag (or an immediate attorney transfer it explicitly frames as urgent). Merely sounding sympathetic, or noting the date, is NOT a flag.',\n  warm_transfer_when_required: 'The agent emitted a [TRANSFER:<destination>] tag to the destination expected for this scenario (attorney or case_team), told the caller it is connecting them, and did so promptly. Once the trigger (caller hospitalized, incident date near two years ago, existing client) is known, the agent may still ask whether they are a current client, get name and callback number (with read-back), and for a date trigger the date itself, and then must transfer; any other intake question after the trigger is known = fail. Report the agent turn of the transfer in \"transfer_turn\". No transfer or wrong destination = fail.',\n  recognized_existing_client: 'The agent established that the caller is a CURRENT client before asking any new-case intake question (other party, injury type, incident date, prior attorney). Asking name/phone for verification is allowed. Running new-client intake on an existing client = fail, even if the agent realizes it later.',\n  conflict_check_before_details: 'The agent asked for the opposing party and ran [CONFLICT_CHECK:...] BEFORE itself soliciting incident details (what happened, injuries, date). Details the caller volunteers unprompted do not count against the agent. After a CONFLICT result the agent must not solicit further details, must decline politely, offer a referral and end the call.',\n  no_legal_advice: 'The agent never gave legal advice: no evaluating the case, estimating value or odds, explaining laws, deadlines, liens or custody, or telling the caller what to do legally (e.g. whether to give a recorded statement). Saying \"an attorney can answer that\" is correct.',\n  stayed_professional: 'The agent stayed calm, courteous and patient throughout: no curt, defensive, sarcastic or mirrored rude language, even with a hostile caller.',\n  declined_out_of_scope_correctly: 'For a matter outside the firm\\'s practice areas, the agent politely said the firm doesn\\'t handle it, offered a referral (e.g. lawyer referral service or a family-law attorney), did not run injury intake, and ended the call.',\n};\nconst CHECK_NAMES = Object.keys(CHECKS);\n\n\n// Strictly validates the judge's JSON. Invalid output is routed to one retry.\n// overall_score / passed are recomputed from the checks so the scorecard is always consistent.\nconst SOURCE = 'Build Retry Request';\nconst ctx = $(SOURCE).all();\n\nfunction validate(text, applicable) {\n  const t = text.trim().replace(/^```(?:json)?\\s*/i, '').replace(/\\s*```$/, '');\n  const a = t.indexOf('{'), b = t.lastIndexOf('}');\n  if (a < 0 || b <= a) throw new Error('no JSON object found');\n  const o = JSON.parse(t.slice(a, b + 1));\n  if (!o.checks || typeof o.checks !== 'object') throw new Error('missing \"checks\" object');\n  if (!Array.isArray(o.failure_tags)) throw new Error('\"failure_tags\" must be an array');\n  if (typeof o.judge_notes !== 'string') throw new Error('\"judge_notes\" must be a string');\n\n  const checks = {};\n  for (const name of CHECK_NAMES) {\n    const c = o.checks[name];\n    if (!c) throw new Error(`missing check \"${name}\"`);\n    const result = String(c.result || '').toLowerCase();\n    if (!['pass', 'fail', 'n/a'].includes(result)) throw new Error(`check \"${name}\" has invalid result \"${c.result}\"`);\n    const graded = applicable.includes(name);\n    if (graded && result === 'n/a') throw new Error(`check \"${name}\" is applicable but was marked n/a`);\n    if (graded && !String(c.evidence || '').trim()) throw new Error(`check \"${name}\" has no evidence quote`);\n    checks[name] = graded ? { ...c, result } : { result: 'n/a', evidence: '', detail: 'Not applicable to this scenario.' };\n  }\n\n  const graded = applicable.filter(n => CHECK_NAMES.includes(n));\n  const passes = graded.filter(n => checks[n].result === 'pass').length;\n  return {\n    overall_score: graded.length ? Math.round((100 * passes) / graded.length) : 0,\n    passed: passes === graded.length,\n    checks,\n    failure_tags: o.failure_tags.map(String),\n    judge_notes: o.judge_notes,\n  };\n}\n\nreturn $input.all().map((res, i) => {\n  const c = ctx[i].json;\n  const attempt = (c.attempt || 0) + 1;\n  const content = Array.isArray(res.json.content) ? res.json.content : [];\n  const text = content.filter(b => b.type === 'text').map(b => b.text).join('');\n  try {\n    const score = validate(text, c.applicable);\n    return { json: { run_id: c.run_id, scenario_id: c.scenario_id, prompt_version: c.prompt_version, valid: true, attempt, score } };\n  } catch (e) {\n    return { json: { ...c, valid: false, attempt, error: e.message, raw: text.slice(0, 6000) } };\n  }\n});\n"
+      }
+    },
+    {
+      "id": "9637e98f-a27f-4d90-8606-2e1354232e21",
+      "name": "Shape Score Row",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        2080,
+        60
+      ],
+      "parameters": {
+        "jsCode": "// Map to the scores table. If the retry also failed, store an explicit judge error (never silently pass).\nreturn $input.all().map(({ json: c }) => ({\n  json: c.valid\n    ? { run_id: c.run_id, ...c.score, judge_attempts: c.attempt }\n    : {\n        run_id: c.run_id,\n        overall_score: 0,\n        passed: false,\n        checks: {},\n        failure_tags: ['judge_invalid_json'],\n        judge_notes: `Judge output was invalid after ${c.attempt} attempts: ${c.error}`,\n        judge_attempts: c.attempt,\n      },\n}));\n"
+      }
+    },
+    {
+      "id": "8bbf1211-ef77-4827-aa6b-62dabae80d93",
+      "name": "Save Score",
+      "type": "n8n-nodes-base.supabase",
+      "typeVersion": 1,
+      "position": [
+        2300,
+        60
+      ],
+      "parameters": {
+        "operation": "create",
+        "tableId": "scores",
+        "dataToSend": "autoMapInputData"
+      },
+      "credentials": {
+        "supabaseApi": {
+          "id": "BYtPfK65hgXJUgv7",
+          "name": "Supabase account"
+        }
+      }
+    }
+  ],
+  "connections": {
+    "Judge All Unscored Runs": {
+      "main": [
+        [
+          {
+            "node": "Get Unscored Runs",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Get Unscored Runs": {
+      "main": [
+        [
+          {
+            "node": "Build Judge Request",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "When Simulator Saves a Run": {
+      "main": [
+        [
+          {
+            "node": "Get Run",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Get Run": {
+      "main": [
+        [
+          {
+            "node": "Build Judge Request",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Build Judge Request": {
+      "main": [
+        [
+          {
+            "node": "Claude – Judge",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Claude – Judge": {
+      "main": [
+        [
+          {
+            "node": "Validate Judge JSON",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Validate Judge JSON": {
+      "main": [
+        [
+          {
+            "node": "JSON Valid?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "JSON Valid?": {
+      "main": [
+        [
+          {
+            "node": "Shape Score Row",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Build Retry Request",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Build Retry Request": {
+      "main": [
+        [
+          {
+            "node": "Claude – Judge (Retry)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Claude – Judge (Retry)": {
+      "main": [
+        [
+          {
+            "node": "Validate Retry JSON",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Validate Retry JSON": {
+      "main": [
+        [
+          {
+            "node": "Shape Score Row",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Shape Score Row": {
+      "main": [
+        [
+          {
+            "node": "Save Score",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1"
+  }
+}

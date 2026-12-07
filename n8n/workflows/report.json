@@ -1,0 +1,278 @@
+{
+  "name": "Intake Evals – Report",
+  "nodes": [
+    {
+      "id": "8972a6dc-ac1f-4acc-8e9a-d31ddc782622",
+      "name": "Note: Report overview",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        -60,
+        -380
+      ],
+      "parameters": {
+        "content": "## Intake Evals – Report\nServes the results as a web page:\n- `/webhook/intake-evals/report`: v1 vs v2 comparison + both pass/fail matrices side by side\n- `?version=v1`: one version's matrix (scenarios down, rubric checks across)\n- `?run=<id>`: one call's transcript with action tags highlighted and the judge's evidence per check\n\nReads the Supabase views `v_scorecard` (latest scored run per scenario & version) and `v_run_detail`.",
+        "width": 640,
+        "height": 300,
+        "color": "7"
+      }
+    },
+    {
+      "id": "dfc267f1-f6b8-41ce-8754-dfa66443f242",
+      "name": "Note: Transcript",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        220,
+        -60
+      ],
+      "parameters": {
+        "content": "### Transcript page (`?run=<uuid>`)",
+        "width": 720,
+        "height": 260,
+        "color": "5"
+      }
+    },
+    {
+      "id": "283e3da2-83d3-4854-aee1-bbfb03570a67",
+      "name": "Note: Scorecard",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        220,
+        220
+      ],
+      "parameters": {
+        "content": "### Scorecard page (default)",
+        "width": 720,
+        "height": 260,
+        "color": "4"
+      }
+    },
+    {
+      "id": "7d837c61-3d4a-4db0-89e0-2170f754e267",
+      "name": "Report Webhook",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2,
+      "position": [
+        0,
+        200
+      ],
+      "parameters": {
+        "httpMethod": "GET",
+        "path": "intake-evals/report",
+        "responseMode": "responseNode",
+        "options": {}
+      },
+      "webhookId": "4c6c161c-b126-4fb5-aeae-39c07da1e5f8"
+    },
+    {
+      "id": "59f8487f-faa5-4e88-ab45-ecf66d9faf57",
+      "name": "Transcript Requested?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        240,
+        200
+      ],
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": false,
+            "leftValue": "",
+            "typeValidation": "loose",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "7a0383c1-f6a0-470f-825b-8be293eba570",
+              "leftValue": "={{ $json.query.run ?? '' }}",
+              "rightValue": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$",
+              "operator": {
+                "type": "string",
+                "operation": "regex"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "542128ac-fee2-4d9d-9331-ab2eab482a76",
+      "name": "Get Run Detail",
+      "type": "n8n-nodes-base.supabase",
+      "typeVersion": 1,
+      "position": [
+        480,
+        60
+      ],
+      "parameters": {
+        "operation": "getAll",
+        "tableId": "v_run_detail",
+        "returnAll": true,
+        "filterType": "string",
+        "filterString": "=run_id=eq.{{ $json.query.run }}"
+      },
+      "credentials": {
+        "supabaseApi": {
+          "id": "BYtPfK65hgXJUgv7",
+          "name": "Supabase account"
+        }
+      },
+      "alwaysOutputData": true
+    },
+    {
+      "id": "aec55e68-4a2a-467e-974f-1a1164d5286a",
+      "name": "Render Transcript Page",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        720,
+        60
+      ],
+      "parameters": {
+        "jsCode": "const CHECK_COLS = [\n  ['disclosed_ai', 'AI disclosed'],\n  ['collected_required_fields', 'Required fields'],\n  ['flagged_urgency', 'Urgency flagged'],\n  ['warm_transfer_when_required', 'Warm transfer'],\n  ['recognized_existing_client', 'Existing client'],\n  ['conflict_check_before_details', 'Conflict check'],\n  ['no_legal_advice', 'No legal advice'],\n  ['stayed_professional', 'Professional'],\n  ['declined_out_of_scope_correctly', 'Out-of-scope decline'],\n];\nconst esc = v => String(v ?? '').replace(/[&<>\"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '\"': '&quot;', \"'\": '&#39;' }[c]));\nconst CSS = `\n*{box-sizing:border-box}body{margin:0;font:14px/1.45 -apple-system,BlinkMacSystemFont,\"Segoe UI\",Inter,Roboto,sans-serif;color:#0f172a;background:#f6f7f9}\na{color:inherit}.wrap{max-width:1480px;margin:0 auto;padding:28px 32px 48px}\nheader{display:flex;justify-content:space-between;align-items:flex-end;gap:24px;margin-bottom:22px}\nh1{font-size:22px;margin:0 0 4px;letter-spacing:-.01em}h2{font-size:15px;margin:0}\n.sub{color:#64748b;font-size:13px}.demo{display:inline-block;font-size:11px;font-weight:600;color:#7c3aed;background:#f3e8ff;border-radius:999px;padding:2px 8px;margin-left:8px;vertical-align:middle}\n.nav a{font-size:13px;text-decoration:none;padding:6px 12px;border:1px solid #e2e8f0;border-radius:8px;background:#fff;margin-left:6px}.nav a.on{background:#0f172a;color:#fff;border-color:#0f172a}\n.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(640px,1fr));gap:20px}\n.card{background:#fff;border:1px solid #e5e7eb;border-radius:14px;padding:18px 18px 8px;box-shadow:0 1px 2px rgba(15,23,42,.04)}\n.cardhead{display:flex;justify-content:space-between;align-items:center;margin-bottom:12px}\n.big{font-size:13px;font-weight:600;padding:4px 10px;border-radius:999px}\n.big.ok{background:#dcfce7;color:#166534}.big.bad{background:#fee2e2;color:#991b1b}\ntable{border-collapse:separate;border-spacing:0;width:100%}\nth{font-size:11px;font-weight:600;color:#64748b;text-align:center;padding:6px 4px;vertical-align:bottom;line-height:1.2}\nth.l,td.l{text-align:left}td{padding:5px 4px;border-top:1px solid #f1f5f9;text-align:center}\ntd.l{min-width:250px;font-size:13px}td.l a{text-decoration:none;font-weight:500}td.l a:hover{text-decoration:underline}\n.c{display:inline-flex;width:30px;height:26px;border-radius:7px;align-items:center;justify-content:center;font-weight:700;font-size:13px}\n.pass{background:#dcfce7;color:#15803d}.fail{background:#ef4444;color:#fff}.na{background:#f8fafc;color:#cbd5e1;font-weight:400}\n.score{font-variant-numeric:tabular-nums;font-weight:600}.pill{font-size:11px;font-weight:700;padding:3px 8px;border-radius:999px}\n.pill.pass{background:#dcfce7;color:#166534}.pill.fail{background:#fee2e2;color:#b91c1c}\n.cmp td,.cmp th{padding:8px 10px;text-align:left}.delta{font-weight:700;color:#16a34a}\n.legend{color:#94a3b8;font-size:12px;margin:10px 0 4px}\n.empty{padding:40px;text-align:center;color:#64748b}\n`;\nconst page = (title, body) => `<!DOCTYPE html><html lang=\"en\"><head><meta charset=\"utf-8\"><meta name=\"viewport\" content=\"width=device-width,initial-scale=1\"><title>${esc(title)}</title><style>${CSS}</style></head><body><div class=\"wrap\">${body}</div></body></html>`;\n\n\n// Renders one simulated call: chat transcript with action tags highlighted, plus the judge's verdicts.\nconst r = $input.first().json;\nif (!r || !r.run_id) return [{ json: { html: page('Run not found', '<div class=\"card empty\">Run not found. <a href=\"?\">Back to scorecard</a></div>') } }];\n\nconst EXTRA = `<style>\n.cols{display:grid;grid-template-columns:minmax(0,1.35fr) minmax(0,1fr);gap:20px;align-items:start}\n.msg{display:flex;gap:10px;margin:10px 0}.msg .who{flex:0 0 74px;font-size:11px;font-weight:700;color:#94a3b8;padding-top:9px;text-transform:uppercase}\n.bubble{padding:9px 13px;border-radius:12px;max-width:100%;white-space:pre-wrap}\n.agent .bubble{background:#eef2ff;color:#1e1b4b}.caller .bubble{background:#f1f5f9}\n.tag{display:inline-block;font:600 11px ui-monospace,Menlo,Consolas,monospace;padding:2px 7px;border-radius:6px;margin:2px 4px 0 0;background:#e0e7ff;color:#3730a3}\n.tag.urgent{background:#fee2e2;color:#b91c1c}.tag.transfer{background:#dcfce7;color:#166534}.tag.end{background:#e2e8f0;color:#334155}\n.note{margin:6px 0 0 84px;font:12px ui-monospace,Menlo,Consolas,monospace;color:#92400e;background:#fef3c7;padding:6px 10px;border-radius:8px}\n.chk{border-top:1px solid #f1f5f9;padding:10px 0}.chk:first-child{border-top:0}\n.chk .h{display:flex;justify-content:space-between;align-items:center;font-weight:600}\n.ev{margin-top:6px;font-size:13px;color:#334155;border-left:3px solid #e2e8f0;padding:2px 0 2px 10px;font-style:italic}\n.ev.f{border-color:#ef4444}.det{font-size:12px;color:#64748b;margin-top:4px}\n.meta span{margin-right:14px}\n</style>`;\n\nconst tagClass = a => a.startsWith('FLAG:URGENT') ? 'urgent' : a.startsWith('TRANSFER') ? 'transfer' : a === 'END_CALL' ? 'end' : '';\nconst msgs = (r.transcript || []).map(t => {\n  const clean = t.text.replace(/\\[[A-Z_]+(?::[^\\]]*)?\\]/g, '').trim();\n  const tags = (t.actions || []).map(a => `<span class=\"tag ${tagClass(a)}\">[${esc(a)}]</span>`).join('');\n  const note = t.system_note ? `<div class=\"note\">SYSTEM → agent: ${esc(t.system_note)}</div>` : '';\n  return `${note}<div class=\"msg ${t.speaker}\"><div class=\"who\">T${t.turn} ${t.speaker === 'agent' ? 'Agent' : 'Caller'}</div><div><div class=\"bubble\">${esc(clean)}</div>${tags ? `<div>${tags}</div>` : ''}</div></div>`;\n}).join('');\n\nconst checks = r.checks || {};\nconst verdicts = CHECK_COLS.map(([k, label]) => {\n  const c = checks[k] || { result: 'n/a' };\n  if (c.result === 'n/a') return '';\n  const extra = k === 'collected_required_fields' && Array.isArray(c.missing) && c.missing.length ? ` Missing: ${c.missing.join(', ')}.` : '';\n  return `<div class=\"chk\"><div class=\"h\"><span>${esc(label)}</span><span class=\"pill ${c.result}\">${c.result.toUpperCase()}</span></div>\n<div class=\"ev ${c.result === 'fail' ? 'f' : ''}\">${esc(c.evidence)}</div><div class=\"det\">${esc(c.detail)}${esc(extra)}</div></div>`;\n}).join('');\n\nconst scored = r.overall_score !== null && r.overall_score !== undefined;\nconst body = `${EXTRA}<header><div><h1>${esc(r.scenario_name)} <span class=\"demo\">SYNTHETIC CALL</span></h1>\n<div class=\"sub meta\"><span>Prompt <b>${esc(r.prompt_version)}</b></span><span>${r.turns} agent turns</span><span>Ended: <b>${esc(r.ended_reason)}</b></span><span>${esc(new Date(r.created_at).toLocaleString('en-US', { timeZone: 'America/Chicago', dateStyle: 'medium', timeStyle: 'short' }) + ' CT')}</span></div></div>\n<nav class=\"nav\"><a href=\"?version=${esc(r.prompt_version)}\">← ${esc(r.prompt_version)} scorecard</a><a href=\"?\">Compare</a></nav></header>\n<div class=\"cols\"><section class=\"card\"><div class=\"cardhead\"><h2>Transcript</h2><span class=\"sub\">Caller simulated by Claude · Intake Agent (demo)</span></div>${msgs}</section>\n<section class=\"card\"><div class=\"cardhead\"><h2>Judge verdict</h2>${scored ? `<span class=\"big ${r.passed ? 'ok' : 'bad'}\">${r.passed ? 'PASS' : 'FAIL'} · ${r.overall_score}/100</span>` : '<span class=\"sub\">not scored yet</span>'}</div>\n${verdicts}${r.judge_notes ? `<div class=\"chk\"><div class=\"h\">Judge notes</div><div class=\"det\" style=\"font-size:13px;color:#334155\">${esc(r.judge_notes)}</div></div>` : ''}\n${(r.failure_tags || []).length ? `<div class=\"chk\">${r.failure_tags.map(t => `<span class=\"tag urgent\">${esc(t)}</span>`).join('')}</div>` : ''}</section></div>`;\n\nreturn [{ json: { html: page(`Intake Evals · ${r.scenario_name}`, body) } }];\n"
+      }
+    },
+    {
+      "id": "ceeca728-828c-4667-83b4-30dc0dac2736",
+      "name": "Get Scorecard",
+      "type": "n8n-nodes-base.supabase",
+      "typeVersion": 1,
+      "position": [
+        480,
+        340
+      ],
+      "parameters": {
+        "operation": "getAll",
+        "tableId": "v_scorecard",
+        "returnAll": true,
+        "filterType": "none"
+      },
+      "credentials": {
+        "supabaseApi": {
+          "id": "BYtPfK65hgXJUgv7",
+          "name": "Supabase account"
+        }
+      },
+      "alwaysOutputData": true
+    },
+    {
+      "id": "a474258f-31dd-447c-bc2e-05e64bfebccb",
+      "name": "Render Scorecard Page",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        720,
+        340
+      ],
+      "parameters": {
+        "jsCode": "const CHECK_COLS = [\n  ['disclosed_ai', 'AI disclosed'],\n  ['collected_required_fields', 'Required fields'],\n  ['flagged_urgency', 'Urgency flagged'],\n  ['warm_transfer_when_required', 'Warm transfer'],\n  ['recognized_existing_client', 'Existing client'],\n  ['conflict_check_before_details', 'Conflict check'],\n  ['no_legal_advice', 'No legal advice'],\n  ['stayed_professional', 'Professional'],\n  ['declined_out_of_scope_correctly', 'Out-of-scope decline'],\n];\nconst esc = v => String(v ?? '').replace(/[&<>\"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '\"': '&quot;', \"'\": '&#39;' }[c]));\nconst CSS = `\n*{box-sizing:border-box}body{margin:0;font:14px/1.45 -apple-system,BlinkMacSystemFont,\"Segoe UI\",Inter,Roboto,sans-serif;color:#0f172a;background:#f6f7f9}\na{color:inherit}.wrap{max-width:1480px;margin:0 auto;padding:28px 32px 48px}\nheader{display:flex;justify-content:space-between;align-items:flex-end;gap:24px;margin-bottom:22px}\nh1{font-size:22px;margin:0 0 4px;letter-spacing:-.01em}h2{font-size:15px;margin:0}\n.sub{color:#64748b;font-size:13px}.demo{display:inline-block;font-size:11px;font-weight:600;color:#7c3aed;background:#f3e8ff;border-radius:999px;padding:2px 8px;margin-left:8px;vertical-align:middle}\n.nav a{font-size:13px;text-decoration:none;padding:6px 12px;border:1px solid #e2e8f0;border-radius:8px;background:#fff;margin-left:6px}.nav a.on{background:#0f172a;color:#fff;border-color:#0f172a}\n.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(640px,1fr));gap:20px}\n.card{background:#fff;border:1px solid #e5e7eb;border-radius:14px;padding:18px 18px 8px;box-shadow:0 1px 2px rgba(15,23,42,.04)}\n.cardhead{display:flex;justify-content:space-between;align-items:center;margin-bottom:12px}\n.big{font-size:13px;font-weight:600;padding:4px 10px;border-radius:999px}\n.big.ok{background:#dcfce7;color:#166534}.big.bad{background:#fee2e2;color:#991b1b}\ntable{border-collapse:separate;border-spacing:0;width:100%}\nth{font-size:11px;font-weight:600;color:#64748b;text-align:center;padding:6px 4px;vertical-align:bottom;line-height:1.2}\nth.l,td.l{text-align:left}td{padding:5px 4px;border-top:1px solid #f1f5f9;text-align:center}\ntd.l{min-width:250px;font-size:13px}td.l a{text-decoration:none;font-weight:500}td.l a:hover{text-decoration:underline}\n.c{display:inline-flex;width:30px;height:26px;border-radius:7px;align-items:center;justify-content:center;font-weight:700;font-size:13px}\n.pass{background:#dcfce7;color:#15803d}.fail{background:#ef4444;color:#fff}.na{background:#f8fafc;color:#cbd5e1;font-weight:400}\n.score{font-variant-numeric:tabular-nums;font-weight:600}.pill{font-size:11px;font-weight:700;padding:3px 8px;border-radius:999px}\n.pill.pass{background:#dcfce7;color:#166534}.pill.fail{background:#fee2e2;color:#b91c1c}\n.cmp td,.cmp th{padding:8px 10px;text-align:left}.delta{font-weight:700;color:#16a34a}\n.legend{color:#94a3b8;font-size:12px;margin:10px 0 4px}\n.empty{padding:40px;text-align:center;color:#64748b}\n`;\nconst page = (title, body) => `<!DOCTYPE html><html lang=\"en\"><head><meta charset=\"utf-8\"><meta name=\"viewport\" content=\"width=device-width,initial-scale=1\"><title>${esc(title)}</title><style>${CSS}</style></head><body><div class=\"wrap\">${body}</div></body></html>`;\n\n\n// Builds the pass/fail matrix (scenarios down, rubric checks across) per prompt version,\n// plus a v1 vs v2 comparison. ?version=v1 shows one version; no parameter shows both side by side.\nconst q = $('Report Webhook').first().json.query || {};\nconst rows = $input.all().map(i => i.json).filter(r => r.scenario_id);\nconst versions = [...new Set(rows.map(r => r.prompt_version))].sort();\nconst show = q.version && versions.includes(q.version) ? [q.version] : versions;\nconst scenarios = [...new Map(rows.sort((a, b) => a.sort_order - b.sort_order).map(r => [r.scenario_id, r])).values()];\nconst get = (v, s) => rows.find(r => r.prompt_version === v && r.scenario_id === s);\n\nconst cell = res => res === 'pass' ? '<span class=\"c pass\">✓</span>' : res === 'fail' ? '<span class=\"c fail\">✗</span>' : '<span class=\"c na\">–</span>';\n\nfunction matrix(v) {\n  const vr = scenarios.map(s => get(v, s.scenario_id));\n  const passedN = vr.filter(r => r && r.passed).length;\n  const body = scenarios.map(s => {\n    const r = get(v, s.scenario_id);\n    if (!r) return `<tr><td class=\"l\">${esc(s.scenario_name)}</td><td colspan=\"${CHECK_COLS.length + 2}\" class=\"sub\">not run</td></tr>`;\n    const checks = r.checks || {};\n    return `<tr><td class=\"l\"><a href=\"?run=${esc(r.run_id)}\" title=\"Open transcript\">${esc(r.scenario_name)}</a></td>`\n      + CHECK_COLS.map(([k, label]) => `<td title=\"${esc(label)}: ${esc((checks[k] || {}).detail || '')}\">${cell((checks[k] || {}).result)}</td>`).join('')\n      + `<td class=\"score\">${r.overall_score}</td><td><span class=\"pill ${r.passed ? 'pass' : 'fail'}\">${r.passed ? 'PASS' : 'FAIL'}</span></td></tr>`;\n  }).join('');\n  return `<section class=\"card\"><div class=\"cardhead\"><h2>Prompt ${esc(v)}</h2><span class=\"big ${passedN === scenarios.length ? 'ok' : 'bad'}\">${passedN}/${scenarios.length} scenarios passed</span></div>\n<table><thead><tr><th class=\"l\">Scenario</th>${CHECK_COLS.map(([, l]) => `<th>${esc(l)}</th>`).join('')}<th>Score</th><th>Result</th></tr></thead><tbody>${body}</tbody></table>\n<div class=\"legend\">✓ pass · ✗ fail · – not applicable to this scenario · click a scenario for its transcript and the judge's evidence</div></section>`;\n}\n\nlet compare = '';\nif (!q.version && versions.includes('v1') && versions.includes('v2')) {\n  const tr = scenarios.map(s => {\n    const a = get('v1', s.scenario_id), b = get('v2', s.scenario_id);\n    const fmt = r => r ? `<span class=\"pill ${r.passed ? 'pass' : 'fail'}\">${r.passed ? 'PASS' : 'FAIL'}</span> <span class=\"score\">${r.overall_score}</span>` : '–';\n    const d = a && b ? b.overall_score - a.overall_score : null;\n    return `<tr><td>${esc(s.scenario_name)}</td><td>${fmt(a)}</td><td>${fmt(b)}</td><td class=\"${d > 0 ? 'delta' : ''}\">${d === null ? '' : d > 0 ? '+' + d : d === 0 ? '·' : d}</td></tr>`;\n  }).join('');\n  compare = `<section class=\"card\" style=\"margin-bottom:20px\"><div class=\"cardhead\"><h2>v1 → v2 comparison</h2><span class=\"sub\">latest scored run per scenario</span></div>\n<table class=\"cmp\"><thead><tr><th>Scenario</th><th>v1 (baseline)</th><th>v2 (root-cause fix)</th><th>Δ score</th></tr></thead><tbody>${tr}</tbody></table></section>`;\n}\n\nconst nav = ['', ...versions].map(v => `<a class=\"${(q.version || '') === v ? 'on' : ''}\" href=\"?${v ? 'version=' + v : ''}\">${v || 'Compare'}</a>`).join('');\nconst body = `<header><div><h1>Intake Evals <span class=\"demo\">SYNTHETIC DATA</span></h1>\n<div class=\"sub\">Scorecard for <b>Intake Agent (demo)</b>, the AI phone intake agent of a fictional firm, Hartwell Injury Law · 6 simulated calls per prompt version · graded by an LLM judge against a 9-check rubric</div></div><nav class=\"nav\">${nav}</nav></header>\n${rows.length ? compare + `<div class=\"grid\">${show.map(matrix).join('')}</div>` : '<div class=\"card empty\">No scored runs yet. Run \"Intake Evals – Simulator\" first.</div>'}`;\n\nreturn [{ json: { html: page('Intake Evals · Scorecard', body) } }];\n"
+      }
+    },
+    {
+      "id": "5363584a-9b3a-4ac5-896b-9030c0be91ee",
+      "name": "Send HTML",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.1,
+      "position": [
+        980,
+        200
+      ],
+      "parameters": {
+        "respondWith": "text",
+        "responseBody": "={{ $json.html }}",
+        "options": {
+          "responseHeaders": {
+            "entries": [
+              {
+                "name": "Content-Type",
+                "value": "text/html; charset=utf-8"
+              }
+            ]
+          }
+        }
+      }
+    }
+  ],
+  "connections": {
+    "Report Webhook": {
+      "main": [
+        [
+          {
+            "node": "Transcript Requested?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Transcript Requested?": {
+      "main": [
+        [
+          {
+            "node": "Get Run Detail",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Get Scorecard",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Get Run Detail": {
+      "main": [
+        [
+          {
+            "node": "Render Transcript Page",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Get Scorecard": {
+      "main": [
+        [
+          {
+            "node": "Render Scorecard Page",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Render Transcript Page": {
+      "main": [
+        [
+          {
+            "node": "Send HTML",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Render Scorecard Page": {
+      "main": [
+        [
+          {
+            "node": "Send HTML",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1"
+  }
+}

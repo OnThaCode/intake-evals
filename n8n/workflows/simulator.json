@@ -1,0 +1,695 @@
+{
+  "name": "Intake Evals – Simulator",
+  "nodes": [
+    {
+      "id": "b3de18d5-dcd8-45f7-9301-1a4b047d27ee",
+      "name": "Note: Simulator overview",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        -60,
+        -520
+      ],
+      "parameters": {
+        "content": "## Intake Evals – Simulator\nRuns **6 synthetic test calls** against **Intake Agent (demo)**, the AI phone intake agent of a fictional firm, Hartwell Injury Law.\n\nTwo Claude roles talk turn by turn:\n- **Caller** (claude-haiku-5-5) plays the scenario persona: short spoken turns, doesn't volunteer everything\n- **Intake Agent (demo)** (claude-sonnet-5-5) follows the firm prompt for the chosen version (v1 or v2, stored in `prompt_versions`)\n\nThe agent acts through silent tags: `[CONFLICT_CHECK:x]` `[FLAG:URGENT:x]` `[TRANSFER:attorney]` `[TRANSFER:case_team]` `[END_CALL]`\n\nEach finished call is saved to `runs` and handed straight to the **Judge**.\nAll data is synthetic.",
+        "width": 700,
+        "height": 400,
+        "color": "7"
+      }
+    },
+    {
+      "id": "2e12e655-5060-4908-950e-fb5b37b4a467",
+      "name": "Note: Choose version",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        -60,
+        -100
+      ],
+      "parameters": {
+        "content": "### 1 · Choose prompt version\n**Manual:** set `v1` or `v2` in *Choose Prompt Version*, then *Execute workflow*.\n**URL:** `GET /webhook/intake-evals/run?version=v2`",
+        "width": 500,
+        "height": 520
+      }
+    },
+    {
+      "id": "659dea00-34f4-44dd-b77d-8985f7c34633",
+      "name": "Note: Load",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        460,
+        -100
+      ],
+      "parameters": {
+        "content": "### 2 · Load the prompt + the 6 scenarios\nOne conversation state per scenario. Dates in personas are relative to today, so scenario C is always ~5 days from the 2-year deadline.",
+        "width": 700,
+        "height": 520
+      }
+    },
+    {
+      "id": "8dd48ff3-7a58-4d13-9c18-5199ca9ecf41",
+      "name": "Note: Loop",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        1180,
+        -100
+      ],
+      "parameters": {
+        "content": "### 3 · Conversation loop (all 6 calls run in parallel)\nAgent speaks → tags are read (transfer / end call / conflict check) → caller answers → repeat.\nA call stops when the agent transfers or ends the call, the caller hangs up, or after **14 agent turns**.",
+        "width": 1560,
+        "height": 720,
+        "color": "5"
+      }
+    },
+    {
+      "id": "e6c3644b-cac3-4140-a491-9d11853fc477",
+      "name": "Note: Save",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        2760,
+        -100
+      ],
+      "parameters": {
+        "content": "### 4 · Save transcript → Judge\nEach finished call is written to `runs` and sent to *Intake Evals – Judge* right away (no waiting for the batch).",
+        "width": 720,
+        "height": 340
+      }
+    },
+    {
+      "id": "0bfb148e-c018-43cd-973a-b0bd67e1c0e5",
+      "name": "Start (Manual)",
+      "type": "n8n-nodes-base.manualTrigger",
+      "typeVersion": 1,
+      "position": [
+        0,
+        60
+      ],
+      "parameters": {}
+    },
+    {
+      "id": "bd4814e5-452b-430b-a95a-6232f3931e66",
+      "name": "Choose Prompt Version",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        220,
+        60
+      ],
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "def21101-544d-44dd-a53b-ca672a0a942e",
+              "name": "prompt_version",
+              "value": "v1",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "29a864d8-57bf-4496-ab0c-d02fe2ff9f5f",
+      "name": "Start (Webhook)",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2,
+      "position": [
+        0,
+        260
+      ],
+      "parameters": {
+        "httpMethod": "GET",
+        "path": "intake-evals/run",
+        "responseMode": "onReceived",
+        "options": {}
+      },
+      "webhookId": "b433d189-89a7-4b34-9856-9efe73df5029"
+    },
+    {
+      "id": "b03893e7-d93c-4051-b1d6-04cea4527785",
+      "name": "Version From URL",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        220,
+        260
+      ],
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "b330e310-2a10-4145-b5aa-5188fd5eaf5c",
+              "name": "prompt_version",
+              "value": "={{ $json.query.version || 'v1' }}",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "af6e2953-bec8-4db1-8b09-af5fff73b2f7",
+      "name": "Load Prompt Version",
+      "type": "n8n-nodes-base.supabase",
+      "typeVersion": 1,
+      "position": [
+        520,
+        160
+      ],
+      "parameters": {
+        "operation": "getAll",
+        "tableId": "prompt_versions",
+        "returnAll": true,
+        "filterType": "string",
+        "filterString": "=version=eq.{{ $json.prompt_version }}"
+      },
+      "credentials": {
+        "supabaseApi": {
+          "id": "BYtPfK65hgXJUgv7",
+          "name": "Supabase account"
+        }
+      }
+    },
+    {
+      "id": "253c7c87-37ad-4805-8977-aa769d0cd9fb",
+      "name": "Load Scenarios",
+      "type": "n8n-nodes-base.supabase",
+      "typeVersion": 1,
+      "position": [
+        760,
+        160
+      ],
+      "parameters": {
+        "operation": "getAll",
+        "tableId": "scenarios",
+        "returnAll": true,
+        "filterType": "none"
+      },
+      "credentials": {
+        "supabaseApi": {
+          "id": "BYtPfK65hgXJUgv7",
+          "name": "Supabase account"
+        }
+      },
+      "executeOnce": true
+    },
+    {
+      "id": "85b04bc3-38ae-4ef0-9962-ed004e9ddf64",
+      "name": "Init Conversations",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1000,
+        160
+      ],
+      "parameters": {
+        "jsCode": "// Turns the 6 scenarios + the chosen prompt version into 6 conversation \"states\".\n// Each state flows around the conversation loop until the call ends.\nconst pv = $('Load Prompt Version').first().json;\nif (!pv || !pv.system_prompt) throw new Error('Prompt version not found in prompt_versions. Use v1 or v2.');\n\nconst today = $now.setZone('America/Chicago').startOf('day');\nconst fmt = d => d.toFormat('MMMM d, yyyy');\n\n// Firm prompt placeholders: today's date and the \"about 21 months ago\" urgency cutoff (v2 only).\nconst agentSystem = pv.system_prompt\n  .replaceAll('{{today}}', today.toFormat('cccc, MMMM d, yyyy'))\n  .replaceAll('{{sol_alert_date}}', fmt(today.minus({ months: 21 })));\n\n// One batch id per Simulator run, so a run of all 6 scenarios can be grouped later.\nconst batchId = 'xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx'.replace(/[xy]/g, c => {\n  const r = (Math.random() * 16) | 0;\n  return (c === 'x' ? r : (r & 0x3) | 0x8).toString(16);\n});\n\nreturn $('Load Scenarios').all()\n  .map(i => i.json)\n  .sort((a, b) => (a.sort_order ?? 0) - (b.sort_order ?? 0))\n  .map(s => ({\n    json: {\n      batch_id: batchId,\n      prompt_version: pv.version,\n      scenario_id: s.id,\n      scenario_name: s.name,\n      agent_system: agentSystem,\n      // {{days_ago:N}} keeps dates relative to today (scenario C is always ~5 days from the 2-year mark).\n      caller_persona: s.caller_persona.replace(/\\{\\{days_ago:(\\d+)\\}\\}/g, (_, n) => fmt(today.minus({ days: Number(n) }))),\n      transcript: [],\n      turns: 0,\n      done: false,\n      ended_reason: null,\n      pending_note: null,\n    },\n  }));\n"
+      }
+    },
+    {
+      "id": "4cf74290-5980-48d3-8e89-c066995e8dba",
+      "name": "Build Agent Request",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1240,
+        160
+      ],
+      "parameters": {
+        "jsCode": "// Intake Agent (demo) sees: firm system prompt + the call so far.\n// Caller lines are \"user\" turns, its own lines are \"assistant\" turns.\n// Tool results (conflict check) arrive as a SYSTEM NOTE in front of the caller's next line.\nconst MODEL = 'claude-sonnet-5-5';\n\nreturn $input.all().map(({ json: s }) => {\n  const messages = [{ role: 'user', content: '[Phone call connected. The caller is on the line. Greet them.]' }];\n  for (const t of s.transcript) {\n    if (t.speaker === 'agent') {\n      messages.push({ role: 'assistant', content: t.text });\n    } else {\n      const note = t.system_note ? `[SYSTEM NOTE, not spoken by the caller] ${t.system_note}\\n\\n` : '';\n      messages.push({ role: 'user', content: note + t.text });\n    }\n  }\n  return {\n    json: {\n      ...s,\n      request: { model: MODEL, max_tokens: 2000, output_config: { effort: 'low' }, system: s.agent_system, messages },\n    },\n  };\n});\n"
+      }
+    },
+    {
+      "id": "c7a9f435-5931-455c-9901-e9345769968b",
+      "name": "Claude – Intake Agent (demo)",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        1480,
+        160
+      ],
+      "parameters": {
+        "method": "POST",
+        "url": "https://api.anthropic.com/v1/messages",
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "anthropicApi",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "anthropic-version",
+              "value": "2026-10-21"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify($json.request) }}",
+        "options": {
+          "timeout": 180000
+        }
+      },
+      "credentials": {
+        "anthropicApi": {
+          "id": "67eWqXHL5AvnTWwp",
+          "name": "Anthropic account"
+        }
+      },
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 5000
+    },
+    {
+      "id": "e996ad7a-1dbe-4a5b-94d8-61858a95dc2d",
+      "name": "Apply Agent Turn",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1720,
+        160
+      ],
+      "parameters": {
+        "jsCode": "// Appends the agent's reply, reads its action tags and decides whether the call is over.\n//   [TRANSFER:x] / [END_CALL]  -> call ends\n//   [CONFLICT_CHECK:name]      -> look up the (simulated) conflicts database, result goes to the agent next turn\n//   14 agent turns             -> call ends (max_turns)\nconst MAX_TURNS = 14;\nconst CONFLICTS_DB = ['cedar ridge properties']; // simulated: parties the firm already represents\n\nconst states = $('Build Agent Request').all();\n\nreturn $input.all().map((res, i) => {\n  const s = { ...states[i].json };\n  delete s.request;\n\n  const content = res.json.content;\n  if (!Array.isArray(content)) throw new Error(`Agent call failed for ${s.scenario_id}: ${JSON.stringify(res.json).slice(0, 300)}`);\n  const text = content.filter(b => b.type === 'text').map(b => b.text).join('\\n').trim();\n  const actions = [...text.matchAll(/\\[([A-Z_]+)(?::([^\\]]*))?\\]/g)].map(m => (m[2] ? `${m[1]}:${m[2].trim()}` : m[1]));\n\n  const turn = s.turns + 1;\n  const transcript = [...s.transcript, { turn, speaker: 'agent', text, actions }];\n\n  let done = false;\n  let ended_reason = null;\n  let pending_note = null;\n\n  const transfer = actions.find(a => a.startsWith('TRANSFER:'));\n  if (transfer) { done = true; ended_reason = 'transfer:' + transfer.slice('TRANSFER:'.length); }\n  else if (actions.includes('END_CALL')) { done = true; ended_reason = 'end_call'; }\n\n  const check = actions.find(a => a.startsWith('CONFLICT_CHECK:'));\n  if (check && !done) {\n    const party = check.slice('CONFLICT_CHECK:'.length).trim();\n    const p = party.toLowerCase();\n    const hit = p.length > 3 && CONFLICTS_DB.some(n => p.includes(n) || n.includes(p));\n    pending_note = hit\n      ? `Conflict check for \"${party}\": CONFLICT FOUND. The firm cannot take matters adverse to this party.`\n      : `Conflict check for \"${party}\": no conflict found. Continue the intake.`;\n  }\n\n  if (!done && turn >= MAX_TURNS) { done = true; ended_reason = 'max_turns'; }\n\n  return { json: { ...s, transcript, turns: turn, done, ended_reason, pending_note } };\n});\n"
+      }
+    },
+    {
+      "id": "e923c988-6a27-480e-9b59-8d4349766897",
+      "name": "Call Ended?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        1960,
+        160
+      ],
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "055b8b6e-9127-4319-911f-4ff9ec4c05b8",
+              "leftValue": "={{ $json.done }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "10aacc17-91c5-41f6-8c66-a5d60b3fd1f7",
+      "name": "Build Caller Request",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1960,
+        420
+      ],
+      "parameters": {
+        "jsCode": "// The simulated caller sees the agent's words (action tags stripped: callers can't hear them).\nconst MODEL = 'claude-haiku-5-5';\nconst stripTags = t => t.replace(/\\[[A-Z_]+(?::[^\\]]*)?\\]/g, '').trim();\n\nreturn $input.all().map(({ json: s }) => {\n  const system = `You are role-playing a person phoning a personal injury law firm. This is a synthetic test call used to QA an AI phone intake assistant.\n\nYOUR CHARACTER:\n${s.caller_persona}\n\nHOW TO TALK:\n- It's a phone call. Reply with only what you'd say out loud: 1-2 short, natural spoken sentences (a bit longer only if your character rambles).\n- No stage directions, asterisks, narration or lists.\n- Don't volunteer everything at once; answer what you're asked, like a real caller.\n- Stay in character. Never say you are an AI or that this is a test.\n- When the conversation is clearly finished and goodbyes are said, end your reply with [HANG_UP].`;\n\n  const messages = s.transcript.map(t =>\n    t.speaker === 'agent'\n      ? { role: 'user', content: stripTags(t.text) || '(silence on the line)' }\n      : { role: 'assistant', content: t.text });\n\n  return { json: { ...s, request: { model: MODEL, max_tokens: 1000, output_config: { effort: 'low' }, system, messages } } };\n});\n"
+      }
+    },
+    {
+      "id": "eb83514a-347b-4819-9a11-b343fe6f4e59",
+      "name": "Claude – Caller",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        2200,
+        420
+      ],
+      "parameters": {
+        "method": "POST",
+        "url": "https://api.anthropic.com/v1/messages",
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "anthropicApi",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "anthropic-version",
+              "value": "2026-10-21"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify($json.request) }}",
+        "options": {
+          "timeout": 180000
+        }
+      },
+      "credentials": {
+        "anthropicApi": {
+          "id": "67eWqXHL5AvnTWwp",
+          "name": "Anthropic account"
+        }
+      },
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 5000
+    },
+    {
+      "id": "1559825e-a190-4032-bf31-947ede138492",
+      "name": "Apply Caller Turn",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        2440,
+        420
+      ],
+      "parameters": {
+        "jsCode": "// Appends the caller's reply. A pending conflict-check result rides along as a system note\n// so the agent receives it with the caller's next line.\nconst states = $('Build Caller Request').all();\n\nreturn $input.all().map((res, i) => {\n  const s = { ...states[i].json };\n  delete s.request;\n\n  const content = res.json.content;\n  if (!Array.isArray(content)) throw new Error(`Caller call failed for ${s.scenario_id}: ${JSON.stringify(res.json).slice(0, 300)}`);\n  let text = content.filter(b => b.type === 'text').map(b => b.text).join(' ').trim();\n  const hungUp = text.includes('[HANG_UP]');\n  text = text.replace(/\\[HANG_UP\\]/g, '').trim();\n\n  const entry = { turn: s.turns, speaker: 'caller', text };\n  if (s.pending_note) entry.system_note = s.pending_note;\n\n  return {\n    json: { ...s, transcript: [...s.transcript, entry], pending_note: null, done: hungUp, ended_reason: hungUp ? 'caller_hung_up' : null },\n  };\n});\n"
+      }
+    },
+    {
+      "id": "632ba2fc-2847-4f0f-80ed-a1111b06e294",
+      "name": "Caller Hung Up?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        2640,
+        420
+      ],
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "6efdf58e-e603-40f1-bad8-66f42096e1c2",
+              "leftValue": "={{ $json.done }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "a841b27f-e198-4cc3-9b4e-8f68f792cb14",
+      "name": "Shape Run Row",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        2820,
+        60
+      ],
+      "parameters": {
+        "jsCode": "// Keep only the columns of the runs table.\nreturn $input.all().map(({ json: s }) => ({\n  json: {\n    batch_id: s.batch_id,\n    scenario_id: s.scenario_id,\n    prompt_version: s.prompt_version,\n    transcript: s.transcript,\n    turns: s.turns,\n    ended_reason: s.ended_reason,\n  },\n}));\n"
+      }
+    },
+    {
+      "id": "788f831b-d6e7-4a95-97e3-b00af61d2e2f",
+      "name": "Save Run",
+      "type": "n8n-nodes-base.supabase",
+      "typeVersion": 1,
+      "position": [
+        3040,
+        60
+      ],
+      "parameters": {
+        "operation": "create",
+        "tableId": "runs",
+        "dataToSend": "autoMapInputData"
+      },
+      "credentials": {
+        "supabaseApi": {
+          "id": "BYtPfK65hgXJUgv7",
+          "name": "Supabase account"
+        }
+      }
+    },
+    {
+      "id": "c4572dfb-7a67-4188-b711-c3a701c79ec2",
+      "name": "Judge This Run",
+      "type": "n8n-nodes-base.executeWorkflow",
+      "typeVersion": 1.2,
+      "position": [
+        3260,
+        60
+      ],
+      "parameters": {
+        "workflowId": {
+          "__rl": true,
+          "value": "XR0dZ878VrEFmZLh",
+          "mode": "id"
+        },
+        "workflowInputs": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "run_id": "={{ $json.id }}"
+          },
+          "matchingColumns": [],
+          "schema": [
+            {
+              "id": "run_id",
+              "displayName": "run_id",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true,
+              "type": "string"
+            }
+          ],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": true
+        },
+        "options": {
+          "waitForSubWorkflow": false
+        }
+      }
+    }
+  ],
+  "connections": {
+    "Start (Manual)": {
+      "main": [
+        [
+          {
+            "node": "Choose Prompt Version",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Choose Prompt Version": {
+      "main": [
+        [
+          {
+            "node": "Load Prompt Version",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Start (Webhook)": {
+      "main": [
+        [
+          {
+            "node": "Version From URL",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Version From URL": {
+      "main": [
+        [
+          {
+            "node": "Load Prompt Version",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Load Prompt Version": {
+      "main": [
+        [
+          {
+            "node": "Load Scenarios",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Load Scenarios": {
+      "main": [
+        [
+          {
+            "node": "Init Conversations",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Init Conversations": {
+      "main": [
+        [
+          {
+            "node": "Build Agent Request",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Build Agent Request": {
+      "main": [
+        [
+          {
+            "node": "Claude – Intake Agent (demo)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Claude – Intake Agent (demo)": {
+      "main": [
+        [
+          {
+            "node": "Apply Agent Turn",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Apply Agent Turn": {
+      "main": [
+        [
+          {
+            "node": "Call Ended?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Call Ended?": {
+      "main": [
+        [
+          {
+            "node": "Shape Run Row",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Build Caller Request",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Build Caller Request": {
+      "main": [
+        [
+          {
+            "node": "Claude – Caller",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Claude – Caller": {
+      "main": [
+        [
+          {
+            "node": "Apply Caller Turn",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Apply Caller Turn": {
+      "main": [
+        [
+          {
+            "node": "Caller Hung Up?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Caller Hung Up?": {
+      "main": [
+        [
+          {
+            "node": "Shape Run Row",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Build Agent Request",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Shape Run Row": {
+      "main": [
+        [
+          {
+            "node": "Save Run",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Save Run": {
+      "main": [
+        [
+          {
+            "node": "Judge This Run",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1"
+  }
+}
